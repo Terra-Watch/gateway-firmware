@@ -111,6 +111,9 @@ bool Sx1278LoRaDriver::receive(RawRadioPacket& packet) {
 bool Sx1278LoRaDriver::send(const std::uint8_t* data, std::size_t length) {
     if (data == nullptr || length == 0) return false;
 
+#ifdef TW_LED_PIN
+    neopixelWrite(TW_LED_PIN, 0, 40, 0);   // green while a packet is on the air (the board's RGB LED)
+#endif
     LoRa.idle();
     LoRa.beginPacket();
     LoRa.enableCrc();
@@ -119,10 +122,17 @@ bool Sx1278LoRaDriver::send(const std::uint8_t* data, std::size_t length) {
         LoRa.endPacket();
         LoRa.enableCrc();
         LoRa.receive();
+#ifdef TW_LED_PIN
+        neopixelWrite(TW_LED_PIN, 0, 0, 0);
+#endif
         return false;
     }
     bool res = (LoRa.endPacket() == 1);
     if (res) acksSentCounter_++;
+#ifdef TW_LED_PIN
+    delay(60);                              // keep it lit long enough to see even for a short packet
+    neopixelWrite(TW_LED_PIN, 0, 0, 0);
+#endif
 
     LoRa.enableCrc();
     LoRa.receive();

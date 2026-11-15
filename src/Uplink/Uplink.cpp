@@ -78,7 +78,12 @@ void task(void*) {
     Serial.printf("[UPLINK] connecting to Wi-Fi \"%s\"\n", TW_WIFI_SSID);
     for (;;) {
         if (WiFi.status() != WL_CONNECTED) {
-            if (millis() - lastWifi > kWifiRetryMs) { lastWifi = millis(); Serial.printf("[UPLINK] Wi-Fi not connected (status %d), retrying\n", static_cast<int>(WiFi.status())); WiFi.disconnect(); WiFi.begin(TW_WIFI_SSID, TW_WIFI_PASSWORD); }
+            if (millis() - lastWifi > kWifiRetryMs) { lastWifi = millis(); Serial.printf("[UPLINK] Wi-Fi not connected (status %d), retrying\n", static_cast<int>(WiFi.status())); 
+                WiFi.disconnect(); vTaskDelay(pdMS_TO_TICKS(300));
+                const int found = WiFi.scanNetworks();   // diagnostic: list what the radio can actually see
+                Serial.printf("[UPLINK] scan found %d networks:\n", found);
+                for (int i = 0; i < found && i < 12; ++i) Serial.printf("[UPLINK]   \"%s\" ch%d %ddBm auth=%d\n", WiFi.SSID(i).c_str(), static_cast<int>(WiFi.channel(i)), static_cast<int>(WiFi.RSSI(i)), static_cast<int>(WiFi.encryptionType(i)));
+                WiFi.scanDelete(); WiFi.disconnect(); WiFi.begin(TW_WIFI_SSID, TW_WIFI_PASSWORD); }
             vTaskDelay(pdMS_TO_TICKS(1000)); continue;
         }
         if (held == 0) { if (xQueueReceive(queue, &batch[0], pdMS_TO_TICKS(1000)) == pdTRUE) held = 1; else continue; }

@@ -136,6 +136,21 @@ void GatewayService::handleReceivedPacket(const lora::RawRadioPacket& packet, lo
                           packet.rssiDbm, static_cast<double>(packet.snrDb));
             for (std::size_t i = 0; i < parsed.payloadLength; ++i) Serial.printf("%02X", parsed.payload[i]);
             Serial.println();
+            // Telemetry payload v1 ('S', version 1, 15 bytes, little-endian): temp centi-C at [9..10], humidity centi-% at [11..12]; 0xFFFF = no sensor.
+            if (parsed.payloadLength >= 15 && parsed.payload[0] == 0x53U && parsed.payload[1] == 1U) {
+                const std::uint16_t t = static_cast<std::uint16_t>(parsed.payload[9] | (parsed.payload[10] << 8));
+                const std::uint16_t h = static_cast<std::uint16_t>(parsed.payload[11] | (parsed.payload[12] << 8));
+                if (t != 0xFFFFU && h != 0xFFFFU) {
+                    Serial.printf("[TELEMETRY] node=0x%02X temperature=%.2f C humidity=%.2f %%\n", static_cast<unsigned>(parsed.nodeId),
+                                  static_cast<double>(static_cast<std::int16_t>(t)) / 100.0, static_cast<double>(h) / 100.0);
+                }
+            }
+            // Acoustic alert v1: 'A', version 1, kind (1 chainsaw, 2 blast, 3 fire), confidence in percent.
+            if (parsed.payloadLength >= 4 && parsed.payload[0] == 0x41U && parsed.payload[1] == 1U) {
+                const std::uint8_t k = parsed.payload[2];
+                Serial.printf("[ACOUSTIC ALERT] node=0x%02X kind=%s confidence=%u%%\n", static_cast<unsigned>(parsed.nodeId),
+                              k == 1U ? "CHAINSAW" : k == 2U ? "BLAST" : k == 3U ? "FIRE" : "UNKNOWN", static_cast<unsigned>(parsed.payload[3]));
+            }
             uplink::DataEvent event{static_cast<std::uint8_t>(parsed.nodeId), static_cast<std::uint16_t>(parsed.sequenceNumber), static_cast<std::int16_t>(packet.rssiDbm), packet.snrDb,
                                     static_cast<std::uint8_t>(parsed.payloadLength < sizeof(event.payload) ? parsed.payloadLength : sizeof(event.payload)), {}};
             for (std::size_t i = 0; i < event.length; ++i) event.payload[i] = parsed.payload[i];
