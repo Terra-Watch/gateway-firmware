@@ -81,6 +81,12 @@ void GatewayService::handleReceivedPacket(const lora::RawRadioPacket& packet, lo
         return;
     }
 
+    // Type 6 is the end-to-end ACK the gateway itself originates; the gateway hears it again when a relay forwards it toward the node. Not an error.
+    if (parsed.packetType == 6U) {
+        Serial.printf("[RELAY] end-to-end ACK forwarded by 0x%02X ignored\n", static_cast<unsigned>(parsed.previousHopId));
+        return;
+    }
+
     // 3. Validator
     const protocol::PacketValidationResult validationResult =
         validator_.validate(parsed);
@@ -137,7 +143,8 @@ void GatewayService::handleReceivedPacket(const lora::RawRadioPacket& packet, lo
         }
     } else {
         if (parsed.packetType != 2U) {
-            Serial.println("[Gateway] Unsupported non-heartbeat packet type");
+            // Types 3/4 are ACKs forwarded by a relay (overheard, not for the gateway), so this is not an error.
+            Serial.printf("[RELAY] overheard packet type %u ignored\n", static_cast<unsigned>(parsed.packetType));
             return;
         }
         Serial.printf("[HEARTBEAT RX] source: 0x%02X | destination: 0x%02X | packet ID: %lu | sequence: %lu | RSSI: %d | SNR: %.1f\n",
